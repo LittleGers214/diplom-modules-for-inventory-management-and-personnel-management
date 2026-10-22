@@ -1,0 +1,16 @@
+.env
+.local-pg/
+.venv/
+.local/
+data/inventory-photos/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+tmp/
+*.log
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
