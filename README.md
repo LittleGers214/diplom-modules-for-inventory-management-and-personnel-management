@@ -1,570 +1,405 @@
 <div align="center">
 
-# КОНТУР
+# КОНТУР · KONTUR
 
-### Единая цифровая среда для имущества, инвентаризаций и внутренних процессов
+### Имущество. Люди. Ответственность.
+### Assets. People. Accountability.
 
-**От штрихкода на оборудовании до утверждённой ведомости.<br>
-От записи сотрудника на обучение до действующего допуска.**
+**От метки на оборудовании — до подтверждённой приёмки.<br>
+От обучения сотрудника — до объяснимой готовности к работе.**
+
+*From a barcode to a confirmed receipt.<br>
+From employee training to explainable work readiness.*
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=111111)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 
-[Возможности](#-возможности) · [Сценарии](#-как-это-работает) · [Архитектура](#-архитектура) · [Запуск](#-быстрый-запуск) · [Проверка](#-проверка-проекта)
+[**Русский**](#russian) · [**English**](#english) · [**Запуск / Setup**](#setup) · [**Документация / Docs**](#documentation)
+
+**Демонстрационная версия / Demo branch: `demo`**
 
 </div>
 
 ---
 
-## О проекте
+<a id="russian"></a>
+## Русский
 
-**Контур** — веб-система, которая объединяет два связанных направления работы организации:
+### Одна система. Два рабочих пространства. Связанные решения.
 
-1. **Имущество** — реестр, склад, материальная ответственность, фактическое использование, штрихкоды, передачи, инвентаризации, расхождения и отчётность.
-2. **Внутренние процессы** — обучение, экзамены, мероприятия, результаты и допуски сотрудников.
+**Контур** — веб-приложение для учёта имущества и внутренних процессов организации. Оно помогает ответить на конкретные вопросы: **где находится оборудование, кто за него отвечает, кто им пользуется и имеет ли сотрудник необходимый допуск?**
 
-Связь модулей превращает отдельные справочники в единый рабочий процесс:
+Вместо разрозненных записей система сохраняет последовательность действий: заявку, подтверждение, результат, основание и документ. Интерфейс работает в браузере компьютера и телефона; отдельное мобильное приложение не требуется.
 
-```text
-мероприятие → результат → допуск → право получить имущество
-```
-
-Сотрудник видит только доступные ему разделы. Администратор работает с обоими пространствами, склад контролирует выдачу, материально ответственное лицо отвечает за закреплённое имущество, а комиссия проводит и независимо утверждает инвентаризацию.
-
-> Один интерфейс. Одна база данных. Полная история каждого значимого действия.
-
----
-
-## ✦ Возможности
-
-### Управление имуществом
-
-| Возможность | Что получает пользователь |
+| Имущество и инвентаризация | Внутренние процессы |
 |---|---|
-| Реестр имущества | Карточки объектов, категории, подразделения, места хранения и статусы |
-| Штрихкоды Code 128 | Автоматический код, печатная PDF-этикетка и быстрый поиск сканером |
-| Материальная ответственность | Закрепление имущества за МОЛ с сохранением истории |
-| Фактическое использование | Учёт работников, использующих оборудование без материальной ответственности |
-| Складские операции | Заявки, выдача, возврат, перемещение и накладные |
-| Проверка допуска | Запрет новой выдачи, если обязательный допуск отсутствует или истёк |
-| Журнал движения | Понятная хронология операций по каждому объекту |
+| Реестр и постоянные штрихкоды Code 128 | Мероприятия, обучение и экзамены |
+| Склад, МОЛ и фактические пользователи | Запись, расписание и результаты |
+| Передачи и приёмка по метке | Допуски, основания и сроки действия |
+| Снимки, наблюдения и расхождения | Профили работ и матрица готовности |
+| Решения, утверждение, DOCX/PDF | Паспорта квалификаций и переобучение |
 
-### Полный цикл инвентаризации
+После входа пользователь попадает на общую главную страницу. Переключатель в шапке открывает доступное рабочее пространство; слева находятся его разделы, справа — выбранная рабочая область. Доступ зависит от разрешений и области подразделений.
+
+### Три различия, которые имеют значение
+
+**Ответственный ≠ пользователь ≠ получатель.** МОЛ сохраняет материальную ответственность, даже если оборудованием пользуется другой работник или оно передано на хранение. Принимающий сотрудник не становится автоматически новым МОЛ или пользователем.
+
+**Сканирование ≠ приёмка.** Поиск по штрихкоду только открывает объект. Перемещение завершается отдельным подтверждением назначенного получателя: сервер сверяет метку и права, обновляет место, формирует накладную и уведомления.
+
+**Квалификация ≠ допуск.** Паспорт показывает подтверждённое обучение и сроки переобучения. Право получить оборудование проверяется отдельно по действующим допускам. Отзыв допуска не стирает историю знаний сотрудника.
+
+### Маршрут оборудования: цех → склад → цех
 
 ```mermaid
 flowchart LR
-    A[Подготовка] --> B[Фиксация снимка]
-    B --> C[Сканирование]
-    C --> D[Анализ расхождений]
+    A[Заявка отправителя] --> B[Ожидает приёмки]
+    B --> C[Сверка карточки и метки]
+    C --> D[Подтверждение получателя]
+    D --> E[Новое место + накладная]
+    E --> F[Уведомления и маршрут]
+```
+
+До подтверждения место в карточке остаётся прежним. При перемещении без смены МОЛ сохраняются инвентарный номер, штрихкод, МОЛ и подразделение учёта. Подразделение фактического хранения показывается отдельно. Повтор запроса с тем же идентификатором не создаёт вторую приёмку.
+
+### Инвентаризация: от обхода до документа
+
+```mermaid
+flowchart LR
+    A[Подготовка] --> B[Неизменяемый снимок]
+    B --> C[Сканы и фотографии]
+    C --> D[Расхождения D01–D09]
     D --> E[Решения комиссии]
     E --> F[Независимое утверждение]
-    F --> G[DOCX и PDF]
-    G --> H[Аналитика]
+    F --> G[DOCX / PDF]
 ```
 
-- выбор подразделений, мест, сроков и состава комиссии;
-- неизменяемый снимок имущества на момент открытия проверки;
-- сканирование камерой телефона, USB-сканером или ручным вводом;
-- непрерывный режим обхода и защита от случайных повторов;
-- локальная очередь наблюдений при нестабильном интернете;
-- фотоподтверждения повреждений, неизвестных меток и конфликтов;
-- автоматическое определение расхождений D01–D09;
-- сохранение исходных наблюдений и решений комиссии;
-- запрет самостоятельного утверждения результата участником проверки;
-- итоговая ведомость одновременно в DOCX и PDF;
-- диаграммы прогресса, расхождений и результатов.
+- Камера, USB-сканер и ручной ввод используют один рабочий процесс наблюдений.
+- Назначенный аудитор предварительно загружает пакет проверки; при потере сети наблюдения и фотографии сохраняются локально.
+- Очередь синхронизируется после восстановления связи, конфликтные записи требуют отдельного разбора.
+- Проблемные наблюдения требуют фотоподтверждений; исходные сведения сохраняются в истории.
+- Участник проверки не может сам утвердить её результат.
+- Документы выпускаются из зафиксированных данных; аналитика показывает прогресс и расхождения.
 
-### Внутренние процессы
+### Контур готовности: система объясняет своё решение
 
-- календарь обучения, экзаменов, уроков, инструктажей и собраний;
-- настраиваемые виды мероприятий;
-- публикация и отмена мероприятий отдельными командами;
-- самостоятельная запись сотрудников;
-- контроль вместимости и конфликтов расписания;
-- результаты «Успешно», «Неуспешно» и «Не явился»;
-- автоматическая выдача допуска после успешного результата;
-- срок действия, основание и история отзыва допуска;
-- связь допуска с приказом или внутренним положением;
-- персональные разделы «Мои записи», «Результаты» и «Допуски».
-
-### Контур готовности
-
-Система связывает требования конкретной работы с фактическим состоянием
-сотрудника: `профиль работы → обучение → результат → допуск → оборудование`.
-Матрица показывает статусы «Готов», «Требует внимания», «Запланировано» и
-«Не готов», а карточка оценки объясняет каждое решение: какой допуск действует,
-когда он истекает, какое мероприятие подходит и какое оборудование доступно.
-Алгоритм детерминирован и выполняется внутри backend без передачи персональных
-данных внешним ИИ-сервисам.
-
-Администратору доступен «Режим демонстрации алгоритмов» с отдельными сценариями передачи
-имущества на МОЛ, полного цикла инвентаризации, обучения сотрудников и общим
-показом всей системы. Он переключает рабочие экраны, показывает прогресс и
-текстом объясняет каждый алгоритм от исходной операции до документа и аудита.
-Шаги выполняют реальные операции над изолированным набором запуска: создают
-передачи ответственности и пользования, закрытую инвентаризацию с DOCX/PDF,
-результат обучения и допуск. Закрытие или сброс показа удаляет его данные в
-порядке зависимостей, не затрагивая рабочие записи.
-Незавершённый показ сохраняется после обновления страницы; команды шагов
-идемпотентны. Озвучивание через Speech Synthesis включается отдельно и не
-является обязательным для показа.
-
-Основные ресурсы API:
-
-```text
-GET, POST  /api/v1/readiness-profiles
-GET, PATCH /api/v1/readiness-profiles/{id}
-POST       /api/v1/readiness-profiles/{id}/assignments
-GET        /api/v1/employees/{id}/readiness
-GET        /api/v1/employees/{id}/readiness-plan
-GET        /api/v1/readiness-dashboard
-POST       /api/v1/demo-runs
-GET        /api/v1/demo-runs/{id}
-POST       /api/v1/demo-runs/{id}/steps/{step}/execute
-POST       /api/v1/demo-runs/{id}/reset
-POST       /api/v1/demo-runs/{id}/finish
+```mermaid
+flowchart LR
+    A[Профиль работы] --> B[Требования]
+    B --> C[Обучение]
+    C --> D[Результат]
+    D --> E[Допуск]
+    E --> F[Готовность и оборудование]
 ```
 
-### Документы и аналитика
+Статусы **«Готов»**, **«Требует внимания»**, **«Запланировано»** и **«Не готов»** сопровождаются причинами. Видно, чего не хватает, когда истекает допуск и какое опубликованное мероприятие может устранить препятствие. Подбор учитывает подразделение, места и пересечения расписания.
 
-- официальные ведомости с утверждающей шапкой;
-- складские заявки и накладные;
-- PDF-этикетки со штрихкодами;
-- одинаковый зафиксированный набор данных для DOCX и PDF;
-- сохранение версии документа и контрольной суммы;
-- фильтры по периоду, подразделению, месту, статусу и проверке;
-- переход от диаграммы к исходным данным;
-- отображение времени расчёта и часового пояса.
+Алгоритм детерминирован: расчёт выполняется на сервере по явным правилам, без внешних ИИ-сервисов.
 
----
+**Паспорт квалификаций** объединяет фотографию, должность, подразделение, историю обучения, квалификации, сроки переобучения и следующие занятия. Предварительные квалификации ограничивают рекомендации; они не вводят отдельный запрет записи на мероприятие. Запись выполняет пользователь или координатор.
 
-##  Как это работает
+### Демонстрация алгоритмов
 
-### Сценарий 1. Имущество находится у МОЛ, а работает с ним другой сотрудник
+Администратор может запустить управляемый показ: передачи ответственности, перемещение без смены МОЛ, инвентаризацию, обучение или связанный сценарий. Приложение переключает экраны, выполняет операции на отдельном наборе демонстрационных данных и объясняет происходящее текстом.
 
-1. Склад выдаёт оборудование материально ответственному лицу цеха.
-2. В карточке сохраняется МОЛ и дата передачи ответственности.
-3. Оборудование назначается фактическому пользователю без передачи ответственности.
-4. При смене пользователя история сохраняется, а МОЛ остаётся прежним.
-5. Во время инвентаризации комиссия видит ожидаемого МОЛ и фактические сведения.
+Доступны пауза, продолжение, изменение скорости и необязательная браузерная озвучка. Возврат к шагу повторяет его пояснение, а не отменяет уже выполненную операцию. Завершение сохраняет документы; очистка данных запуска выполняется отдельно.
 
-### Сценарий 2. Выдача оборудования, требующего допуска
+> **Быстрый показ инвентаризации** выпускает документ с пометкой «Демонстрационный отчёт — не утверждён комиссией». Этот сценарий не отменяет правила утверждения обычных проверок.
 
-1. Сотрудник проходит обучение или экзамен.
-2. Координатор фиксирует успешный результат.
-3. Система создаёт допуск заданного типа и срока действия.
-4. Склад проверяет допуск автоматически при оформлении выдачи.
-5. При отсутствии или истечении допуска новая выдача блокируется с понятной причиной.
+### Кто работает в системе
 
-### Сценарий 3. Мобильная инвентаризация
-
-1. Аудитор открывает назначенную проверку и загружает пакет обхода.
-2. Камера остаётся включённой между сканированиями.
-3. Наблюдения и фотографии сохраняются даже при временной потере связи.
-4. После восстановления интернета очередь отправляется в исходном порядке.
-5. Конфликтные записи не теряются и переходят в отдельную очередь разбора.
-6. После решений комиссии независимый согласующий утверждает результат.
-7. Система выпускает итоговую ведомость и обновляет аналитику.
-
----
-
-##  Ролевая модель
-
-| Роль | Основные полномочия |
+| Участник | Его рабочая задача |
 |---|---|
-| Администратор | Пользователи, роли, справочники и оба рабочих пространства |
-| Складской работник | Заявки, выдача, возврат, перемещения и накладные |
-| Материально ответственное лицо | Закреплённое имущество и связанные операции |
-| Сотрудник | Доступные мероприятия, собственные записи, результаты и допуски |
-| Координатор мероприятий | Создание событий, участники и результаты |
-| Инвентаризационный аудитор | Сканирование только в назначенных проверках |
-| Председатель комиссии | Управление проверкой и решения по расхождениям |
-| Согласующий | Независимое утверждение итогов |
-| Аудитор | История, документы и журнал действий только для чтения |
+| Администратор | Пользователи, роли, справочники и демонстрации |
+| Складской работник | Операции с имуществом, заявки и документы |
+| МОЛ | Имущество под своей ответственностью и его маршрут |
+| Сотрудник | Обучение, результаты, допуски и назначенные приёмки |
+| Координатор | Мероприятия, участники и результаты |
+| Инвентаризационный аудитор | Наблюдения в назначенных проверках |
+| Председатель / согласующий | Управление проверкой / независимое утверждение |
+| Аудитор | Просмотр истории, документов и аудита |
 
-Навигация скрывает недоступные действия, однако безопасность не зависит от интерфейса: API повторно проверяет роль, разрешение и область доступа для каждого запроса.
+Рабочие функции могут сочетаться через назначения ролей. Сервер проверяет разрешения и доступ к конкретному объекту независимо от видимости кнопок.
 
 ---
 
-##  Архитектура
+<a id="english"></a>
+## English
 
-Система построена как **модульный монолит с разделением по слоям**. Такой подход сохраняет целостность приложения и базы данных, но не смешивает правила разных предметных областей.
+### One application. Two workspaces. Connected decisions.
+
+**Kontur** is a web application for organizational asset management and internal processes. It answers four practical questions: **where is the equipment, who is accountable for it, who uses it, and does the employee hold the required authorization?**
+
+The system connects requests, confirmations, results, supporting records and documents into a traceable workflow. It runs in desktop and mobile browsers without requiring a separate mobile app.
+
+| Assets & inventory | Internal processes |
+|---|---|
+| Asset register and permanent Code 128 labels | Events, training and examinations |
+| Warehouse, custodians and actual users | Enrollment, scheduling and results |
+| Transfers and barcode-confirmed receipt | Authorizations, evidence and validity periods |
+| Snapshots, observations and discrepancies | Work profiles and readiness matrix |
+| Decisions, approval and DOCX/PDF reports | Qualification passports and retraining |
+
+After sign-in, users see a shared home page. A header switch opens an authorized workspace; its navigation sits on the left and the selected content on the right. Permissions and department scope determine access.
+
+### Three distinctions built into the workflow
+
+**Custodian ≠ user ≠ recipient.** The materially responsible person retains accountability when another employee uses the asset or the asset moves into storage. A recipient does not automatically become its custodian or actual user.
+
+**Scanning ≠ receiving.** A barcode lookup only identifies the object. The assigned recipient must explicitly confirm receipt. The server checks the barcode and permissions, updates the physical location, and creates the delivery record and notifications atomically.
+
+**Qualification ≠ authorization.** A qualification passport records successful training and retraining deadlines. Permission to receive restricted equipment is checked separately against valid authorizations. Revocation does not erase training history.
+
+### Equipment journey: workshop → warehouse → workshop
+
+```mermaid
+flowchart LR
+    A[Sender request] --> B[Awaiting receipt]
+    B --> C[Check asset and barcode]
+    C --> D[Recipient confirmation]
+    D --> E[Location and delivery note]
+    E --> F[Notifications and history]
+```
+
+Until receipt is confirmed, the recorded location remains unchanged. Relocation without a custodian change preserves the inventory number, barcode, accountable person and accounting department. Physical storage is tracked separately. Repeating the same request identifier does not create another receipt.
+
+### Inventory: evidence before approval
+
+```mermaid
+flowchart LR
+    A[Preparation] --> B[Immutable snapshot]
+    B --> C[Scans and photos]
+    C --> D[D01–D09 discrepancies]
+    D --> E[Commission decisions]
+    E --> F[Independent approval]
+    F --> G[DOCX / PDF]
+```
+
+Camera scanning, USB scanners and manual input feed the same observation workflow. Assigned auditors can preload an inventory package, collect observations and photos offline, and synchronize them when connectivity returns. Conflicts remain available for review.
+
+Problem observations require photographic evidence. Participants cannot approve their own inventory result. Reports use frozen result data; dashboards expose progress and discrepancies.
+
+### Readiness with a reason
+
+```mermaid
+flowchart LR
+    A[Work profile] --> B[Requirements]
+    B --> C[Training]
+    C --> D[Result]
+    D --> E[Authorization]
+    E --> F[Readiness and equipment]
+```
+
+**Ready**, **Needs attention**, **Scheduled** and **Not ready** are explained by explicit requirements: missing authorizations, expiry dates and suitable published training. Recommendations consider department access, capacity and schedule conflicts. The algorithm is deterministic and runs on the server without external AI services.
+
+The **qualification passport** brings together an employee photo, position, department, training history, qualifications, retraining deadlines and suggested courses. Prerequisite qualifications constrain recommendations; they do not add a separate enrollment restriction. Enrollment remains an explicit user or coordinator action.
+
+### Algorithm demonstrations
+
+Administrators can run guided scenarios covering custodianship, relocation, inventory, training and connected workflows. The application changes views, executes operations on a separate demonstration dataset, and explains each step.
+
+Playback supports pause, resume, speed control and optional browser speech synthesis. Revisiting a step replays its explanation rather than reversing completed operations. Finishing preserves the records and documents; cleanup is a separate action.
+
+> The **quick inventory demonstration** produces a report explicitly marked as a demonstration document without commission approval. Normal inventory approval rules remain in force.
+
+### Roles and access
+
+Administrators manage access and demonstrations; warehouse staff manage asset operations; custodians track accountable assets; employees access training and assigned receipts; coordinators manage events and results. Inventory observers collect evidence in assigned inventories, chairs manage the review, and separate approvers authorize the outcome. Read-only auditors inspect records and history.
+
+Role assignments may combine responsibilities. Every protected operation checks server-side permissions and object scope.
+
+---
+
+## Architecture / Архитектура
+
+**Модульный монолит / Modular monolith · REST API · PostgreSQL**
 
 ```mermaid
 flowchart TB
-    subgraph Clients[Клиенты]
-        D[Веб-интерфейс на компьютере]
-        M[Мобильный браузер]
-        S[USB-сканер]
-    end
-
-    D --> UI[React + TypeScript]
-    M --> UI
-    S --> UI
-    UI --> API[FastAPI REST API /api/v1]
-
-    subgraph Backend[Модульный backend]
-        API --> SC[Pydantic-схемы]
-        SC --> SV[Сервисы бизнес-логики]
-        SV --> RP[Репозитории]
-        SV --> IN[Интеграции и генерация документов]
-        RP --> ORM[SQLAlchemy 2]
-    end
-
-    ORM --> DB[(PostgreSQL 16)]
-    IN --> FS[(Хранилище фотографий и документов)]
+    Browser[Desktop / mobile browser] --> UI[React + TypeScript]
+    Scanner[Camera / USB scanner] --> UI
+    UI --> API[FastAPI · /api/v1]
+    API --> Schemas[Pydantic validation]
+    Schemas --> Services[Business services]
+    Services --> Repositories[Repositories · SQLAlchemy]
+    Repositories --> DB[(PostgreSQL)]
+    Services --> Files[Photo storage / document generation]
+    UI <--> Offline[IndexedDB + Service Worker]
 ```
 
-### Поток запроса
+Один backend и одна основная база позволяют выполнять связанные операции в транзакции. API принимает запросы, сервисы определяют бизнес-правила, репозитории работают с данными.
 
-```text
-Клиент → API → валидация → сервис → репозиторий → SQLAlchemy → PostgreSQL
-```
+A single backend and primary database keep related changes transactional. The API handles HTTP, services enforce business rules, and repositories handle persistence.
 
-### Почему модульный монолит
-
-- единый понятный процесс запуска и развёртывания;
-- транзакции между связанными операциями без распределённой сложности;
-- чёткие границы модулей имущества, инвентаризации и мероприятий;
-- архитектуру можно последовательно объяснить и проверить;
-- проект не перегружен инфраструктурой, которая не решает прикладную задачу.
-
----
-
-##  Безопасность и целостность данных
-
-- пароли хешируются с помощью Argon2id;
-- серверные сессии передаются в HttpOnly cookie;
-- изменяющие запросы защищены CSRF-токеном и проверкой Origin;
-- CORS разрешает только явно заданные источники;
-- авторизация проверяется на уровне конкретного объекта;
-- конкурентные изменения защищены версией записи;
-- составные операции выполняются транзакционно;
-- повторные запросы сканирования обрабатываются идемпотентно;
-- секреты передаются через переменные окружения;
-- пароли, токены и внутренние ошибки не записываются в журнал;
-- критические действия сохраняются в аудите с идентификатором запроса.
-
----
-
-##  Технологии
-
-| Уровень | Стек |
+| Layer / Уровень | Technology / Технологии |
 |---|---|
-| Frontend | React 19, TypeScript, Vite |
-| Backend | Python 3.12, FastAPI, Pydantic 2 |
-| Доступ к данным | SQLAlchemy 2, Alembic |
-| Основная база | PostgreSQL 16 |
-| Аутентификация | Серверные сессии, Argon2id, CSRF |
-| Документы | DOCX, PDF, Code 128 |
-| Offline | Service Worker, IndexedDB |
-| Тестирование | Pytest, pytest-asyncio, Vitest |
-| Качество | Ruff, mypy, TypeScript compiler |
-| Развёртывание | Docker, Docker Compose, Nginx |
-
----
-
-##  Структура репозитория
+| Client | React 19 · TypeScript · Vite |
+| Server | Python 3.12 · FastAPI · Pydantic 2 |
+| Persistence | PostgreSQL · SQLAlchemy 2 · Alembic |
+| Session security | HttpOnly cookies · Argon2id · CSRF · explicit origins |
+| Offline & scanning | IndexedDB · Service Worker · ZXing fallback |
+| Documents | DOCX · PDF · Code 128 |
+| Quality | pytest · Vitest · Ruff · mypy · TypeScript |
+| Deployment | Docker Compose · Nginx; PostgreSQL 16 in Compose |
 
 ```text
-.
-├── app/
-│   ├── api/             # HTTP-эндпоинты и зависимости
-│   ├── core/            # конфигурация, безопасность, разрешения
-│   ├── db/              # сессии и модели SQLAlchemy
-│   ├── repositories/    # запросы и сохранение данных
-│   ├── schemas/         # контракты Pydantic
-│   ├── services/        # бизнес-правила и рабочие процессы
-│   └── integrations/    # внешние сервисы и файловое хранение
-├── alembic/             # миграции PostgreSQL
-├── frontend/            # React-приложение
-├── tests/               # unit, API и integration tests
-├── scripts/             # настройка и служебные команды
-├── docs/                # документация API и архитектурные материалы
-├── output/              # примеры сформированных документов
-├── compose.yaml
-└── Dockerfile
+app/
+├── api/             HTTP endpoints
+├── core/            Configuration, security, permissions
+├── db/              Models and database sessions
+├── repositories/    Data access
+├── schemas/         Request and response contracts
+├── services/        Business rules and workflows
+└── integrations/    Integration adapters
+alembic/             Database migrations
+frontend/            React client and static resources
+scripts/             Setup and example data
+tests/              Unit, API and integration tests
+docs/               Detailed documentation
 ```
 
----
+<a id="setup"></a>
+## Запуск / Setup
 
-##  Быстрый запуск
+Команды ниже выполняются из корня проекта в PowerShell. / Run the following commands from the project root in PowerShell.
 
-### Вариант 1. Docker Compose
-
-Понадобятся Docker и Docker Compose.
+### Docker Compose
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Укажите в `.env` собственные значения `POSTGRES_PASSWORD` и `RUNTIME_PASSWORD` длиной не менее 16 символов, затем выполните:
+В `.env` задайте собственные `POSTGRES_PASSWORD` и `RUNTIME_PASSWORD` длиной не менее 16 символов. Не используйте значения `CHANGE_ME`. Для паролей в URL специальные символы требуют корректного кодирования.
+
+Set your own `POSTGRES_PASSWORD` and `RUNTIME_PASSWORD` in `.env`, each at least 16 characters long. Replace `CHANGE_ME` placeholders. URL-encode special characters when a password is used in a connection URL.
 
 ```powershell
-docker compose up --build
+docker compose up --build -d
 docker compose exec api python -m scripts.create_admin
 ```
 
-| Адрес | Назначение |
-|---|---|
-| `http://localhost:8080` | Веб-интерфейс |
-| `http://localhost:8000/api/v1` | REST API |
-| `http://localhost:8000/api/v1/health/ready` | Проверка готовности |
+Скрипт запросит логин и пароль администратора; при первом входе требуется смена пароля. Общего опубликованного пароля нет.
 
-### Вариант 2. Локальная разработка
+The script prompts for an administrator login and password; the first sign-in requires a password change. No shared administrator password is published.
 
-Понадобятся Python 3.12, Node.js 22+ и PostgreSQL 16.
+**UI:** http://localhost:8080 · **Readiness:** http://localhost:8000/api/v1/health/ready
+
+Остановка без удаления данных / Stop without deleting stored data:
+
+```powershell
+docker compose down
+```
+
+### Локальная разработка / Local development
+
+Нужны Python 3.12, совместимый с текущим Vite Node.js и PostgreSQL. Точные зависимости закреплены в `requirements.lock` и `frontend/package-lock.json`.
+
+Requires Python 3.12, a Node.js release supported by the installed Vite version, and PostgreSQL. Dependency versions are pinned in the lock files.
+
+1. Создайте базу и роль владельца миграций в PostgreSQL. / Create the database and migration-owner role in PostgreSQL.
+2. Скопируйте `.env.example` в `.env`. Укажите реальные адреса и реквизиты подключения. / Copy `.env.example` to `.env` and configure real connection details.
+3. `MIGRATION_DATABASE_URL` использует владельца; `DATABASE_URL` — `app_runtime`. Пароль последнего должен совпадать с `RUNTIME_PASSWORD`. / Use the owner for migrations and `app_runtime` for application access; its password must match `RUNTIME_PASSWORD`.
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.lock
-.\.venv\Scripts\alembic upgrade head
-.\.venv\Scripts\python -m scripts.configure_runtime
-.\.venv\Scripts\python -m scripts.create_admin
-.\.venv\Scripts\python -m scripts.serve
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\python.exe -m scripts.configure_runtime
+.\.venv\Scripts\python.exe -m scripts.create_admin
+.\.venv\Scripts\python.exe -m scripts.serve
 ```
 
-В новом терминале:
+Во втором терминале / In a second terminal:
 
 ```powershell
-cd frontend
-npm ci
-npm run dev
+npm --prefix frontend ci
+npm --prefix frontend run dev
 ```
 
-Интерфейс разработки откроется по адресу `http://127.0.0.1:5173`.
+**UI:** http://127.0.0.1:5173 · **API:** http://127.0.0.1:8000/api/v1
 
-> Файл `.env` содержит локальные секреты и не должен попадать в Git.
+После новых миграций повторите `scripts.configure_runtime` для прав на новые таблицы. / After new migrations, rerun `scripts.configure_runtime` to grant access to new tables.
 
----
+### Configuration / Конфигурация
 
-##  Проверка проекта
+| Variable | Назначение / Purpose |
+|---|---|
+| `DATABASE_URL` | Подключение приложения / Runtime database connection |
+| `MIGRATION_DATABASE_URL` | Владелец схемы / Migration owner connection |
+| `POSTGRES_PASSWORD` | Пароль владельца в Compose / Compose database owner password |
+| `RUNTIME_PASSWORD` | Пароль ограниченной роли / Restricted runtime role password |
+| `LOCAL_TEST_MODE` | Локальный HTTP-режим; отключить при HTTPS-развёртывании / Local HTTP mode; disable for HTTPS deployment |
+| `ALLOWED_ORIGINS` | Явный JSON-список источников / Explicit JSON array of allowed origins |
+| `ORGANIZATION_TIMEZONE` | Часовой пояс / Organization time zone |
+| `AUDIT_RETENTION_DAYS` | Параметр хранения аудита / Audit retention setting |
+| `INVENTORY_PHOTO_STORAGE` | Каталог фотографий / Photo storage directory |
+| `INVENTORY_PHOTO_MAX_BYTES` | Лимит фото / Photo size limit |
 
-### Backend
+Для развёртывания используйте HTTPS, собственные секреты, явные origins и резервные копии базы и фотографий. Настройки Compose по умолчанию предназначены для локальной демонстрации.
+
+For deployment, configure HTTPS, private secrets, explicit origins, and backups of both the database and photo storage. Default Compose settings target a local demonstration.
+
+### Примеры анкет / Example profiles
 
 ```powershell
-.\.venv\Scripts\ruff check .
-.\.venv\Scripts\ruff format --check .
-.\.venv\Scripts\mypy app
-.\.venv\Scripts\pytest -q
+.\.venv\Scripts\python.exe -m scripts.seed_profile_examples --login <administrator-login>
 ```
 
-### Frontend
+Замените `<administrator-login>` существующим логином. Сценарий добавляет Антона Соколова и Марию Орлову с портретами и разными исходными стадиями получения допуска. Повторный запуск не создаёт дубли и не сбрасывает прогресс. Даты не продлеваются: со временем пример может корректно показать просрочку.
+
+Replace `<administrator-login>` with an existing login. The script creates Anton Sokolov and Maria Orlova with portraits and different initial authorization stages. Repeated execution preserves progress without duplicates. Dates are not extended automatically; examples may legitimately become overdue.
+
+## Проверки / Quality checks
 
 ```powershell
-cd frontend
-npm run lint
-npm run test
-npm run build
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+.\.venv\Scripts\mypy.exe app
+.\.venv\Scripts\pytest.exe -q
+npm --prefix frontend run lint
+npm --prefix frontend test
+npm --prefix frontend run build
 ```
 
-Интеграционные тесты запускаются только на отдельной PostgreSQL, имя которой заканчивается на `_test`. Это защищает рабочие данные от случайного изменения тестами.
+Для тестов PostgreSQL задайте `TEST_DATABASE_URL` и при необходимости `TEST_RUNTIME_DATABASE_URL` **отдельной тестовой базы с именем, заканчивающимся на `_test`**. Не используйте рабочую базу. Без тестового подключения часть проверок пропускается.
 
----
+For PostgreSQL tests, configure `TEST_DATABASE_URL` and optionally `TEST_RUNTIME_DATABASE_URL` against **an isolated database whose name ends in `_test`**. Never use the application database. Some checks are skipped without a test connection.
 
-##  Состояние демоверсии
+## Границы демоверсии / Demo boundaries
 
-| Область | Состояние |
-|---|:---:|
-| Авторизация и роли | ✅ |
-| Справочники организации | ✅ |
-| Реестр имущества и штрихкоды | ✅ |
-| МОЛ и фактические пользователи | ✅ |
-| Заявки и складские накладные | ✅ |
-| Полный цикл инвентаризации | ✅ |
-| Камера, USB-сканер и ручной ввод | ✅ |
-| Офлайн-очередь и фотографии | ✅ |
-| DOCX/PDF и аналитика | ✅ |
-| Мероприятия, результаты и допуски | ✅ |
-| Адаптивный интерфейс | ✅ |
+- **Браузер, не отдельное мобильное приложение.** Камера требует HTTPS или localhost и разрешения пользователя. / **Browser-based, not a native app.** Camera access requires HTTPS or localhost and permission.
+- **Офлайн после онлайн-подготовки.** Нет фоновой отправки при полностью закрытом браузере. / **Offline after online preparation.** No background delivery with the browser fully closed.
+- **iPhone проверяется отдельно.** Адаптивная вёрстка не означает завершённую проверку камеры на реальном устройстве. / **iPhone testing is separate.** Responsive layout is not proof of camera compatibility on physical hardware.
+- **Интерфейс преимущественно русский.** Двуязычный README не означает полную английскую локализацию приложения. / **The UI is primarily Russian.** This bilingual README does not imply a fully translated English interface.
+- **Внутренние процессы, не кадровый комплекс.** Зарплата и медицинский учёт не входят в объём. / **Internal processes, not a full HR suite.** Payroll and medical records are outside scope.
+- **Демонстрационная ветка, не обещание production-ready.** Подготовка конкретного размещения требует отдельной проверки конфигурации и среды. / **Demo branch, not a production-readiness guarantee.** Each deployment needs environment-specific verification.
 
-Ветка **`demo`** содержит демонстрационную версию. Основная ветка будет использоваться для подготовленной рабочей версии после завершения разработки и итоговой проверки.
+<a id="documentation"></a>
+## Документация / Documentation
+
+| Link | Contents / Содержание |
+|---|---|
+| [Сценарии и контракты API](docs/feature-guide.ru.md) | Приёмка, демонстрации, анкеты и квалификации / Receipts, demos, profiles and qualifications |
+| [Inventory API](docs/inventory-api.md) | Инвентаризация / Inventory workflows |
+| [Asset transfers API](docs/asset-transfers-api.md) | Передачи / Asset transfers |
+| [Localization](docs/localization.md) | Структура локализации / Localization structure |
+| [.env.example](.env.example) | Переменные среды / Environment variables |
+| [requirements.lock](requirements.lock) | Зависимости Python / Python dependencies |
+| [frontend/package-lock.json](frontend/package-lock.json) | Зависимости frontend / Frontend dependencies |
+
+Документация API обслуживается приложением с его проверками доступа: `/api/v1/docs`, схема — `/api/v1/openapi.json`.
+
+API documentation is served by the application under its access controls: `/api/v1/docs`, with the schema at `/api/v1/openapi.json`.
 
 ---
 
 <div align="center">
 
-### Контур превращает разрозненные операции в один проверяемый процесс
+**Каждый объект — с историей. Каждое решение — с основанием.**
 
-**Учёт → ответственность → использование → проверка → решение → документ**
+**Every asset has a history. Every decision has a reason.**
 
 </div>
-
-### Упрощённая демонстрация инвентаризации
-
-Администратор выбирает «Инвентаризация — быстрый показ». Сценарий `inventory_quick`
-проходит снимок, демонстрационный скан и расхождения, затем выпускает DOCX/PDF
-с пометкой «Демонстрационный отчёт — не утверждён комиссией». Решения комиссии
-и поля утверждения не заполняются. Режим действует только для объектов данного
-демонстрационного запуска; обычная инвентаризация сохраняет полный цикл.
-
-### Перемещение с подтверждением по метке
-
-В «Передачах» доступна операция **«Перемещение без смены МОЛ»**. Отправитель
-выбирает имущество, место назначения, принимающего сотрудника и основание.
-До приёмки фактическое место не меняется. Получатель открывает **«Ожидают моей
-приёмки»**, сверяет карточку, сканирует метку камерой или USB-сканером либо вводит
-код вручную и нажимает **«Подтвердить получение»**.
-
-Инвентарный номер, штрихкод, МОЛ и подразделение учёта сохраняются. Физическое
-место может находиться в другом подразделении. Выбор **«На хранение»** снимает
-фактического пользователя, сохраняя его в истории заявки. Если выбран вариант
-«Сохранить текущее использование», пользователь и состояние не меняются.
-Получатель не становится пользователем автоматически.
-
-Приёмка, новое место, номер накладной и внутренние уведомления сохраняются одной
-транзакцией. Автор заявки, МОЛ и получатель получают по одному уведомлению;
-совпадающие адресаты объединяются. История доступна в карточке имущества,
-в разделе **«Маршрут оборудования»**. Инвентаризация склада включает имущество
-по фактическому месту, даже если оно числится за МОЛ другого подразделения.
-
-Для оформления требуется `transfers.manage`, для приёмки — `transfers.receive`
-и назначение получателем именно этой заявки. Роль `employee` даёт право приёмки;
-складскому сотруднику с ролью `asset_manager` для получения нужна также эта роль.
-Доступ склада ограничивается его подразделениями хранения и входящими заявками.
-МОЛ сохраняет доступ к своему оборудованию независимо от места хранения.
-Списки назначений раскрывают только идентификатор и название/ФИО, а не полный
-справочник чужих сотрудников; доступны только для передачи доступного имущества.
-
-| API | Назначение |
-|---|---|
-| `POST /api/v1/assets/{id}/transfers` | Создание заявки с `transfer_type: relocation` и `to_storage` |
-| `GET /api/v1/assets/{id}/transfer-options` | Пагинируемые назначения: `kind=departments/locations/employees`, `department_id`, `q` |
-| `GET /api/v1/asset-transfers?awaiting_me=true` | Ожидаемые приёмки текущего сотрудника |
-| `GET /api/v1/asset-transfers/{id}/receipt-card` | Сведения для сверки |
-| `POST /api/v1/asset-transfers/{id}/confirm-receipt` | Приёмка: `barcode`, UUID `request_id`, необязательный `comment` |
-| `GET /api/v1/assets/{id}/route` | Пагинируемый маршрут оборудования |
-| `GET /api/v1/notifications` | Свои уведомления, пагинация и `unread_count` |
-| `POST /api/v1/notifications/{id}/read` | Отметка своего уведомления прочитанным |
-
-В карточке сверки и `details` списка передач поле `destination_department` содержит название подразделения назначения, даже если оно не входит в справочник пользователя. Доступ проверяется по самой передаче. Документы перемещения отдельно указывают сохраняемого МОЛ и используют подписи «Передал / Принял»; они не означают смену материальной ответственности.
-
-Повторный `request_id` с тем же нормализованным телом возвращает прежнюю приёмку.
-Изменённое тело, чужая метка, закрытая заявка и инвентаризационная блокировка
-возвращают `409`; посторонний получатель — `403` (вне области видимости — `404`).
-Старая команда `/accept` не принимает `relocation`. Поиск по метке не меняет место
-и не подтверждает приёмку. Существующие типы `responsibility` и `usage` сохранены.
-
-Для обновления примените миграцию `20261127_scan_receipt` через `alembic upgrade
-head`; при использовании `app_runtime` повторно выполните документированный
-`scripts.configure_runtime`, чтобы выдать права на новую таблицу уведомлений.
-Камере телефона нужна HTTPS-ссылка и разрешение браузера. При отсутствии
-`BarcodeDetector` используется локальный ZXing (MIT); кадры не отправляются
-во внешние сервисы. Реальный скан на iPhone проверяется отдельно от браузерной
-проверки адаптивной ширины.
-
-### Завершение и очистка демонстрации
-
-`POST /api/v1/demo-runs/{id}/finish` завершает показ, сохраняя карточки и документы.
-Отдельная команда `POST /api/v1/demo-runs/{id}/cleanup` удаляет данные запуска;
-кнопка «Очистить данные» после успеха закрывает карточку и возвращает на главную.
-Обе команды доступны только администратору — автору запуска.
-Очистка учитывает напечатанные этикетки демонстрационных объектов; ранее их
-внешний ключ `asset_label_prints_asset_id_fkey` вызывал `409 integrity_conflict`.
-Журнал аудита и рабочие объекты при очистке не удаляются.
-
-
-### Автопоказ перемещения без смены МОЛ
-
-Администратор выбирает «Демонстрация алгоритмов» → «Перемещение без смены МОЛ».
-Десять шагов показывают маршрут цех → склад → цех: две заявки, сверку постоянной
-метки, две приёмки, накладные и сохранение материальной ответственности.
-Показ занимает около минуты при скорости 1×. Камера не включается: используется
-код из отдельного демонстрационного набора. Создание передач, поиск по метке и
-приёмка выполняются обычными сервисными командами с проверкой области и получателя.
-
-API создания принимает `scenario: relocation`. Ответ шага содержит `step_index`
-и `context` с номером, меткой, участниками, местом, МОЛ и номерами документов.
-Состояние каждого шага сохраняется: возврат назад повторяет пояснение и снимок,
-но не отменяет выполненные операции и не создаёт дубли. Завершённый показ сохраняет
-данные до явной очистки; сброс удаляет только ресурсы своего запуска.
-Демонстрационные акторы не могут войти в систему (`is_active=false`). После очистки
-их технические учётные записи сохраняются для ссылок неизменяемого аудита;
-демонстрационное имущество, сотрудники, места, передачи и уведомления удаляются.
-
-
-### Анкеты сотрудников и примеры получения допуска
-
-В «Сотрудниках» и «Обучение → Готовность» нажатие на сотрудника открывает одну
-анкету: портрет, служебные сведения, требования, рекомендованное обучение,
-последние 100 записей обучения и последние 100 допусков. Статусы рассчитывает сервер.
-Координатор может записать сотрудника на рекомендованное обучение из анкеты.
-
-`portrait_key` в POST/PATCH `/api/v1/employees` допускает `portrait_01`,
-`portrait_02` или `null` (инициалы); PATCH сохраняет проверку `version`.
-Поле возвращается в списке/карточке сотрудника, `/api/v1/me` и матрице готовности.
-Портреты — локальные встроенные изображения; произвольные URL и загрузки не принимаются.
-
-`GET /api/v1/employees/{id}/profile` возвращает `employee`, `department_name`,
-`details_available`, `readiness`, `training`, `recommendations`, `admissions`.
-Требуется авторизация и `directory.read`, учитывается область сотрудника.
-Сведения об обучении и готовности доступны при `readiness.read`; без него возвращается
-только служебная карточка с пустыми разделами и `details_available=false`.
-Чужая/несуществующая карточка: 404; без сессии: 401; недостаточно прав: 403.
-Некорректный ключ портрета: 422. Формат ошибок остаётся общим для API.
-
-Однократное наполнение примерами на текущей базе после `alembic upgrade head`:
-
-```powershell
-.\.venv\Scripts\python.exe -m scripts.seed_profile_examples --login admin
-```
-
-Используется существующий администратор с областью всей организации и правом
-`events.manage`; скрипт не создаёт аккаунты и не выдаёт дополнительные роли.
-Антон Соколов начинает без допуска, Мария Орлова — с успешно пройденным обучением
-и допуском на 365 дней. Оба относятся к «Учебный цех — пример».
-Запись Марии воспроизводится штатным сервисом с историческим временем окна записи;
-результат и выдача допуска проходят штатные проверки. Источник допуска сохраняется.
-Ближайшее обучение Антона назначается на семь дней после первого запуска.
-
-Наполнение транзакционно; конкурентные и повторные запуски не создают дубликаты
-и не сбрасывают прогресс. Сроки не продлеваются автоматически: истечение допуска
-или окна записи отражается обычными правилами системы. Исходные PNG сохранены
-без изменений в `frontend/public/portraits/`.
-
-
-### Паспорт квалификаций
-
-В анкете сотрудника показаны должность, профили работ, история обучения,
-подтверждённые квалификации, сроки переобучения, допуски и следующие занятия.
-Квалификация не заменяет допуск и не предоставляет дополнительные роли.
-
-Правило задаётся для подразделения: название, вид мероприятия, тип выдаваемого
-допуска, период переобучения (1–3650 дней), период предупреждения и предыдущие
-квалификации. Совпадение одновременно вида и типа допуска защищает от зачёта
-постороннего курса. Подтверждение рассчитывается из последнего успешного активного
-результата завершённого активного мероприятия, в котором сотрудник участвовал.
-Срок считается от окончания мероприятия; на точной границе он уже истёк.
-Истечение или отзыв допуска не стирает знания из паспорта: право работать всё равно
-определяется отдельной проверкой допусков. Отсутствие результата, неявка, неуспех,
-отмена и будущее окончание мероприятия квалификацию не подтверждают.
-
-Рекомендации учитывают действующие предыдущие квалификации, подразделение,
-открытый период записи, вместимость и пересечения. Собственная запись показывается
-как «Уже записан». Приоритет у существующей записи, затем у ближайшего окончания
-занятия. Если занятие заканчивается после срока переобучения, выводится предупреждение.
-Предварительные квалификации ограничивают рекомендации; правила самой записи на
-мероприятие остаются прежними. Автоматической записи и уведомлений вне карточки нет.
-
-API: `GET /api/v1/qualifications?page=1&page_size=50` требует `readiness.read` и
-фильтруется по области доступа (page_size до 100). `POST /api/v1/qualifications`
-требует `readiness.manage` и доступа к подразделению; собственная область не может
-изменять правила. Тело: name, description, department_id, event_type_id,
-admission_type_id, renewal_days, warning_days, prerequisite_ids.
-`PATCH /api/v1/qualifications/{id}` принимает version и is_active=false для архивации.
-Условия неизменяемы, новое правило создаётся отдельно. Архивация правила, от которого
-зависят действующие квалификации, отклоняется. Активных правил на подразделение не
-более 100. Дубликат/зависимость/старая версия — 409, неверные поля/ссылки — 422,
-недостаточные права — 403, отсутствие входа — 401.
-`GET /api/v1/employees/{id}/profile` дополнен qualifications с основанием,
-сроками, состоянием, отсутствующими предпосылками и рекомендуемым мероприятием.
-Доступ к сотруднику проверяется до расчёта; без readiness.read сведения скрыты.
-
-После `alembic upgrade head` команда `python -m scripts.seed_profile_examples --login <администратор>`
-добавляет учебные правила к примерам Антона и Марии, не сбрасывая их прогресс.
-Короткий срок базовой квалификации (14 дней) задан намеренно для демонстрации
-предупреждения. Повторный запуск не продлевает даты и не создаёт дубликаты.
