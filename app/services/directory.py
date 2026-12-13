@@ -135,7 +135,7 @@ class DirectoryService:
             )
         before = snapshot(entity)
         for key, value in values.items():
-            if value is None and key not in ("parent_id", "user_id"):
+            if value is None and key not in ("parent_id", "user_id", "portrait_key"):
                 raise DomainError(
                     "invalid_field", "Обязательное поле не может быть null", 422
                 )

@@ -51,6 +51,7 @@ class UserResponse(Record):
 
 
 class Me(BaseModel):
+    portrait_key: str | None = None
     id: UUID
     login: str
     roles: list[str]

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, api, apiBlob, clearCsrf, setCsrf } from './api'
+import { ApiError, api, apiBlob, apiBinary, onUnauthorized, clearCsrf, setCsrf } from './api'
 
 afterEach(() => { vi.unstubAllGlobals(); clearCsrf() })
 
@@ -27,5 +27,29 @@ describe('api client', () => {
     const [, init] = fetchMock.mock.calls[0]
     expect(result).toBeInstanceOf(Blob)
     expect((init.headers as Headers).get('X-CSRF-Token')).toBe('csrf-value')
+  })
+})
+
+
+describe('unexpected server responses', () => {
+  it.each([null, [], { detail: 'Internal implementation detail' }, 'upstream failed'])(
+    'normalizes non-contract JSON errors: %j', async (body) => {
+      vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), { status: 503, headers: { 'X-Trace-ID': 'proxy-trace' } })))
+      for (const request of [() => api('/resource'), () => apiBlob('/file'), () => apiBinary('/photo', new Blob(['image']), 'image/jpeg')]) {
+        await expect(request()).rejects.toMatchObject({ status: 503, body: { code: 'unexpected_error', trace_id: 'proxy-trace', field_errors: {} } })
+        await request().catch(error => { expect(error.message.length).toBeGreaterThan(10); expect(error.message).not.toContain('Internal implementation') })
+      }
+    },
+  )
+  it('handles an HTML authorization error and expires the session', async () => {
+    const expired = vi.fn(); onUnauthorized(expired)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>Unauthorized</html>', { status: 401 })))
+    await expect(api('/resource')).rejects.toBeInstanceOf(ApiError)
+    expect(expired).toHaveBeenCalledOnce()
+    onUnauthorized(() => {})
+  })
+  it('normalizes invalid successful JSON instead of leaking a parser exception', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>Proxy page</html>', { status: 200 })))
+    await expect(api('/resource')).rejects.toMatchObject({ body: { code: 'invalid_response' } })
   })
 })

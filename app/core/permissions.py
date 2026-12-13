@@ -25,6 +25,11 @@ def permissions(roles: frozenset[str]) -> frozenset[str]:
             "directory.read",
             "directory.write",
             "audit.read",
+            "assets.read",
+            "transfers.read",
+            "analytics.read",
+            "readiness.read",
+            "readiness.manage",
         },
         RoleName.EMPLOYEE: {
             "directory.read",
@@ -32,6 +37,7 @@ def permissions(roles: frozenset[str]) -> frozenset[str]:
             "events.enroll",
             "transfers.receive",
             "transfers.read",
+            "readiness.read",
         },
         RoleName.ASSET_MANAGER: {
             "directory.read",
@@ -58,6 +64,8 @@ def permissions(roles: frozenset[str]) -> frozenset[str]:
             "events.manage",
             "events.enroll",
             "admissions.manage",
+            "readiness.read",
+            "readiness.manage",
         },
         RoleName.APPROVER: {
             "directory.read",
@@ -69,6 +77,7 @@ def permissions(roles: frozenset[str]) -> frozenset[str]:
             "assets.read",
             "analytics.read",
             "transfers.read",
+            "readiness.read",
         },
         RoleName.AUDITOR: {
             "directory.read",
@@ -92,6 +101,7 @@ class Principal:
     must_change_password: bool
     session_hash: str
     csrf_hash: str
+    portrait_key: str | None = None
 
     def require(self, permission: str) -> None:
         if permission not in permissions(self.roles):

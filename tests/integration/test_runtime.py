@@ -55,7 +55,14 @@ async def test_production_cookie_and_https(admin):
     url = os.environ.get("TEST_RUNTIME_DATABASE_URL")
     if not url:
         pytest.skip("Runtime URL needed for production startup")
-    app = create_app(Settings(database_url=url, allowed_origins=["https://test"]))
+    app = create_app(
+        Settings(
+            database_url=url,
+            allowed_origins=["https://test"],
+            local_test_mode=False,
+            _env_file=None,
+        )
+    )
     async with (
         app.router.lifespan_context(app),
         AsyncClient(

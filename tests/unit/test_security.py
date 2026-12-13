@@ -32,6 +32,8 @@ def test_production_origins():
         Settings(
             database_url="postgresql+psycopg://unused",
             allowed_origins=["http://localhost"],
+            local_test_mode=False,
+            _env_file=None,
         )
     with pytest.raises(ValidationError):
         Settings(database_url="sqlite://")

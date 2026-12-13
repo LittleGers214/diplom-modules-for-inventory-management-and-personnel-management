@@ -986,7 +986,11 @@ class InventoryService:
             title_properties.remove(title_border)
         approval = document.add_paragraph()
         approval.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        approval.add_run("УТВЕРЖДАЮ\n").bold = True
+        approval.add_run(
+            "Демонстрационный отчёт — не утверждён комиссией\n"
+            if values.get("demo_unapproved")
+            else "УТВЕРЖДАЮ\n"
+        ).bold = True
         approval.add_run(
             f"{values['approver_position']}\n{values['approver']}\n"
             f"{values['approved_at']} ({values['timezone']})"
@@ -1098,6 +1102,8 @@ class InventoryService:
             f"Проверено объектов: {values['snapshot_total']}. "
             f"Расхождений: {values['discrepancy_total']}."
         )
+        if values.get("demo_unapproved"):
+            approval_text = "<b>Демонстрационный отчёт — не утверждён комиссией</b>"
         story: list[object] = [
             Paragraph(
                 approval_text,

@@ -1,9 +1,9 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 
-from app.api.dependencies import directory_service
+from app.api.dependencies import CurrentUser, Database, directory_service
 from app.db.models.directory import (
     AdmissionType,
     AssetCategory,
@@ -33,7 +33,9 @@ from app.schemas.directory import (
     LocationPatch,
     LocationResponse,
 )
+from app.schemas.employee_profile import EmployeeProfile
 from app.services.directory import DirectoryService
+from app.services.employee_profile import EmployeeProfileService
 
 router = APIRouter(tags=["Справочники"])
 Service = Annotated[DirectoryService, Depends(directory_service)]
@@ -352,4 +354,17 @@ async def patch_category_admission_rules(
 ) -> CategoryAdmissionRuleResponse:
     return CategoryAdmissionRuleResponse.model_validate(
         await service.update(CategoryAdmissionRule, record_id, data)
+    )
+
+
+@router.get(
+    "/employees/{record_id}/profile",
+    response_model=EmployeeProfile,
+    summary="Анкета сотрудника: обучение, результаты, допуски и готовность",
+)
+async def employee_profile(
+    record_id: UUID, request: Request, session: Database, principal: CurrentUser
+) -> EmployeeProfile:
+    return await EmployeeProfileService(session, principal, request.state.trace_id).get(
+        record_id
     )

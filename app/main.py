@@ -19,7 +19,16 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import Response
 
 from app.api.dependencies import CurrentUser
-from app.api.v1 import assets, audit, directory, events, identity, inventories
+from app.api.v1 import (
+    assets,
+    audit,
+    directory,
+    events,
+    identity,
+    inventories,
+    qualifications,
+    readiness,
+)
 from app.core.config import Settings
 from app.core.exceptions import DomainError
 from app.core.security import hash_password, random_token
@@ -198,6 +207,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         assets.router,
         events.router,
         inventories.router,
+        readiness.router,
+        qualifications.router,
         audit.router,
     ):
         app.include_router(router, prefix="/api/v1", responses=errors)

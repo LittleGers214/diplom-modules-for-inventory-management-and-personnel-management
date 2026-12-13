@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { AuditPage } from './audit'
 import { AssetsPage } from './assets'
 import { AssetTransfersPage } from './transfers'
@@ -13,9 +13,12 @@ import { AdmissionsPage, EventsPage, ProcessDocumentsPage, ResultsPage } from '.
 import { Shell, type View } from './shell'
 import { Spinner } from './ui'
 import { UsersPage } from './users'
+import { ReadinessPage } from './readiness'
+import { DemoTour } from './demo'
 
 export default function App() {
-  const auth = useAuth(); const [view, setView] = useState<View>('overview')
+  const auth = useAuth(); const [view, setView] = useState<View>('overview'); const [demoRevision,setDemoRevision]=useState(0)
+  useEffect(() => { setView('overview'); setDemoRevision(0) }, [auth.user?.id])
   if (auth.loading) return <main className="splash"><span className="brand-mark">К</span><Spinner label="Открываем рабочую область" /></main>
   if (!auth.user) return <LoginPage />
   if (auth.user.must_change_password) return <PasswordChange />
@@ -32,7 +35,9 @@ export default function App() {
             : view === 'my-events' ? <EventsPage mine />
               : view === 'results' ? <ResultsPage />
                 : view === 'admission-records' ? <AdmissionsPage />
+                  : view === 'readiness' ? <ReadinessPage />
                   : view === 'process-documents' ? <ProcessDocumentsPage />
                     : <DirectoryPage config={configs[view]!} />
-  return <Shell view={view} setView={setView} access={access}>{content}</Shell>
+  const showDemoView=(next:View)=>{setView(next);setDemoRevision(value=>value+1)}
+  return <><Shell view={view} setView={setView} access={access}><Fragment key={demoRevision}>{content}</Fragment></Shell><DemoTour setView={showDemoView} /></>
 }

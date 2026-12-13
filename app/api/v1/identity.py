@@ -79,6 +79,7 @@ async def login(data: Login, request: Request, response: Response) -> LoginRespo
 @router.get("/me", response_model=Me, summary="Текущий пользователь")
 async def me(principal: CurrentUser) -> Me:
     return Me(
+        portrait_key=principal.portrait_key,
         id=principal.user_id,
         login=principal.login,
         roles=sorted(principal.roles),

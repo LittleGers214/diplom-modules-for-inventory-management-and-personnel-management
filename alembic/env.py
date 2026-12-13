@@ -12,6 +12,8 @@ from app.db.models import (  # noqa: F401
     events,
     identity,
     inventories,
+    qualifications,
+    readiness,
 )
 
 load_dotenv()

@@ -7,7 +7,7 @@ const assetPermissions = new Set([
   'transfers.read', 'transfers.manage', 'transfers.receive',
   'inventory.observe', 'inventory.manage', 'inventory.approve', 'analytics.read',
 ])
-const processPermissions = new Set(['events.enroll', 'events.manage', 'admissions.manage'])
+const processPermissions = new Set(['events.enroll', 'events.manage', 'admissions.manage', 'readiness.read', 'readiness.manage'])
 
 export function moduleAccess(user: Me): ModuleAccess {
   const administrator = user.roles.includes('administrator')

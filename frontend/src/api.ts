@@ -25,6 +25,33 @@ export function clearCsrf() {
   storage?.removeItem('csrfToken')
 }
 
+async function responseError(response: Response): Promise<ApiError> {
+  const raw: unknown = await response.json().catch(() => null)
+  const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+  const fallback = response.status === 401 ? 'Сеанс завершён. Войдите снова.'
+    : response.status === 403 ? 'Недостаточно полномочий для этого действия.'
+    : response.status >= 500 ? 'Сервер временно недоступен. Повторите попытку позже.'
+    : 'Не удалось выполнить запрос. Обновите страницу и повторите попытку.'
+  const fields = value.field_errors
+  const error = new ApiError(response.status, {
+    code: typeof value.code === 'string' ? value.code : 'unexpected_error',
+    message: typeof value.message === 'string' && value.message ? value.message : fallback,
+    field_errors: fields && typeof fields === 'object' && !Array.isArray(fields)
+      ? Object.fromEntries(Object.entries(fields).filter(([, entry]) => typeof entry === 'string')) : {},
+    trace_id: typeof value.trace_id === 'string' ? value.trace_id : response.headers.get('X-Trace-ID') ?? '',
+  })
+  if (response.status === 401) unauthorizedHandler?.()
+  return error
+}
+
+async function readJson<T>(response: Response): Promise<T> {
+  try { return await response.json() as T }
+  catch { throw new ApiError(response.status, {
+    code: 'invalid_response', message: 'Сервер вернул некорректный ответ. Обновите страницу.',
+    field_errors: {}, trace_id: response.headers.get('X-Trace-ID') ?? '',
+  }) }
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = init.method?.toUpperCase() ?? 'GET'
   const headers = new Headers(init.headers)
@@ -44,15 +71,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     })
   }
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({
-      code: 'unexpected_error', message: 'Сервер вернул неизвестную ошибку',
-      field_errors: {}, trace_id: response.headers.get('X-Trace-ID') ?? '',
-    }))) as ApiErrorBody
-    if (response.status === 401) unauthorizedHandler?.()
-    throw new ApiError(response.status, body)
+    throw await responseError(response)
   }
   if (response.status === 204) return undefined as T
-  return response.json() as Promise<T>
+  return readJson<T>(response)
 }
 
 export async function apiBlob(path: string, init: RequestInit = {}): Promise<Blob> {
@@ -67,9 +89,7 @@ export async function apiBlob(path: string, init: RequestInit = {}): Promise<Blo
     throw new ApiError(0, { code: 'network_error', message: 'Нет связи с сервером. Проверьте, запущен ли бэкенд.', field_errors: {}, trace_id: '' })
   }
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({ code: 'unexpected_error', message: 'Не удалось получить файл', field_errors: {}, trace_id: response.headers.get('X-Trace-ID') ?? '' }))) as ApiErrorBody
-    if (response.status === 401) unauthorizedHandler?.()
-    throw new ApiError(response.status, body)
+    throw await responseError(response)
   }
   return response.blob()
 }
@@ -81,11 +101,9 @@ export async function apiBinary<T>(path: string, body: Blob, contentType: 'image
   try { response = await fetch(`${API}${path}`, { method: 'POST', body, headers, credentials: 'include' }) }
   catch { throw new ApiError(0, { code: 'network_error', message: 'Нет связи с сервером.', field_errors: {}, trace_id: '' }) }
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ code: 'unexpected_error', message: 'Не удалось отправить фотографию', field_errors: {}, trace_id: '' })) as ApiErrorBody
-    if (response.status === 401) unauthorizedHandler?.()
-    throw new ApiError(response.status, error)
+    throw await responseError(response)
   }
-  return response.json() as Promise<T>
+  return readJson<T>(response)
 }
 
 export async function login(loginValue: string, password: string) {

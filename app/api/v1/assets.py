@@ -1,10 +1,18 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.dependencies import CurrentUser, Database
+from app.repositories.asset_history import AssetHistoryRepository
 from app.repositories.assets import AssetRepository
+from app.schemas.asset_history import (
+    NotificationPage,
+    NotificationResponse,
+    ReceiptCard,
+    RouteEntry,
+    TransferChoice,
+)
 from app.schemas.assets import (
     AnnulAsset,
     AssetCreate,
@@ -12,12 +20,93 @@ from app.schemas.assets import (
     AssetTransferCreate,
     AssetTransferDecision,
     AssetTransferResponse,
+    ConfirmReceipt,
     LabelRequest,
 )
 from app.schemas.common import ListQuery, Page
+from app.services.asset_history import AssetHistoryService
 from app.services.assets import AssetService
 
 router = APIRouter(tags=["Имущество"])
+
+
+@router.get(
+    "/assets/{asset_id}/transfer-options",
+    response_model=Page[TransferChoice],
+    summary="Минимальный список назначений для передачи доступного имущества",
+)
+async def transfer_options(
+    asset_id: UUID,
+    kind: Literal["departments", "locations", "employees"],
+    request: Request,
+    session: Database,
+    principal: CurrentUser,
+    query: Annotated[ListQuery, Depends()],
+) -> Page[TransferChoice]:
+    return await AssetHistoryService(
+        session, principal, request.state.trace_id
+    ).choices(asset_id, kind, query)
+
+
+@router.get(
+    "/notifications",
+    response_model=NotificationPage,
+    summary="Мои уведомления и непрочитанные",
+)
+async def notifications(
+    request: Request,
+    session: Database,
+    principal: CurrentUser,
+    query: Annotated[ListQuery, Depends()],
+) -> NotificationPage:
+    return await AssetHistoryService(
+        session, principal, request.state.trace_id
+    ).notifications(query)
+
+
+@router.post(
+    "/notifications/{notification_id}/read",
+    response_model=NotificationResponse,
+    summary="Отметить своё уведомление прочитанным",
+)
+async def read_notification(
+    notification_id: UUID, request: Request, session: Database, principal: CurrentUser
+) -> NotificationResponse:
+    return NotificationResponse.model_validate(
+        await AssetHistoryService(
+            session, principal, request.state.trace_id
+        ).read_notification(notification_id)
+    )
+
+
+@router.get(
+    "/assets/{asset_id}/route",
+    response_model=Page[RouteEntry],
+    summary="Маршрут оборудования",
+)
+async def asset_route(
+    asset_id: UUID,
+    request: Request,
+    session: Database,
+    principal: CurrentUser,
+    query: Annotated[ListQuery, Depends()],
+) -> Page[RouteEntry]:
+    return await AssetHistoryService(session, principal, request.state.trace_id).route(
+        asset_id, query
+    )
+
+
+@router.get(
+    "/asset-transfers/{transfer_id}/receipt-card",
+    response_model=ReceiptCard,
+    summary="Сведения для сверки при приёмке",
+)
+async def receipt_card(
+    transfer_id: UUID, request: Request, session: Database, principal: CurrentUser
+) -> ReceiptCard:
+    return await AssetHistoryService(
+        session, principal, request.state.trace_id
+    ).receipt_card(transfer_id)
 
 
 def service(
@@ -169,13 +258,22 @@ async def list_asset_transfers(
     query: Annotated[ListQuery, Depends()],
     status: str | None = None,
     asset_id: UUID | None = None,
+    awaiting_me: bool = False,
 ) -> Page[AssetTransferResponse]:
     principal.require("transfers.read")
     rows, total = await AssetRepository(session).list_transfers(
-        principal, query, status, asset_id
+        principal, query, status, asset_id, awaiting_me
+    )
+    details = await AssetHistoryRepository(session).receipt_cards(
+        [row.id for row in rows]
     )
     return Page(
-        items=[AssetTransferResponse.model_validate(row) for row in rows],
+        items=[
+            AssetTransferResponse.model_validate(row).model_copy(
+                update={"details": details.get(row.id)}
+            )
+            for row in rows
+        ],
         total=total,
         page=query.page,
         page_size=query.page_size,
@@ -197,6 +295,29 @@ async def create_asset_transfer(
 ) -> AssetTransferResponse:
     row = await service(request, session, principal).create_transfer(asset_id, data)
     return AssetTransferResponse.model_validate(row)
+
+
+@router.post(
+    "/asset-transfers/{transfer_id}/confirm-receipt",
+    response_model=AssetTransferResponse,
+    summary="Подтвердить перемещение сканом",
+    responses={
+        403: {"description": "Не назначенный получатель"},
+        409: {
+            "description": "Ошибка метки, состояния, блокировка или конфликт повтора"
+        },
+    },
+)
+async def confirm_asset_receipt(
+    transfer_id: UUID,
+    data: ConfirmReceipt,
+    request: Request,
+    session: Database,
+    principal: CurrentUser,
+) -> AssetTransferResponse:
+    return AssetTransferResponse.model_validate(
+        await service(request, session, principal).confirm_receipt(transfer_id, data)
+    )
 
 
 @router.post(

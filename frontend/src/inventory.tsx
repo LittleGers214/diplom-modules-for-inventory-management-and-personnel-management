@@ -90,19 +90,35 @@ type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorInstance = { detect: (source: HTMLVideoElement) => Promise<DetectedBarcode[]> }
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorInstance
 
-function CameraScanner({ enabled, onDetected }: { enabled: boolean; onDetected: (code: string) => Promise<void> }) {
+export function CameraScanner({ enabled, onDetected }: { enabled: boolean; onDetected: (code: string) => Promise<void> }) {
+  const fallbackRef = useRef<{ stop: () => void } | null>(null); const generation = useRef(0); const callbackRef = useRef(onDetected); callbackRef.current = onDetected
   const videoRef = useRef<HTMLVideoElement>(null); const streamRef = useRef<MediaStream | null>(null); const frameRef = useRef<number | null>(null); const busyRef = useRef(false); const lastRef = useRef({ code: '', at: 0 })
   const [active, setActive] = useState(false); const [message, setMessage] = useState('Наведите камеру на штрихкод Code 128.'); const [supported, setSupported] = useState(true)
-  const stop = useCallback(() => { if (frameRef.current !== null) cancelAnimationFrame(frameRef.current); frameRef.current = null; streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null; if (videoRef.current) videoRef.current.srcObject = null; setActive(false) }, [])
+  const stop = useCallback(() => { generation.current++; fallbackRef.current?.stop(); fallbackRef.current = null; if (frameRef.current !== null) cancelAnimationFrame(frameRef.current); frameRef.current = null; streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null; if (videoRef.current) videoRef.current.srcObject = null; setActive(false) }, [])
   useEffect(() => stop, [stop]); useEffect(() => { if (!enabled) stop() }, [enabled, stop])
   const start = async () => {
     const Detector = (window as typeof window & { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector
-    if (!Detector || !navigator.mediaDevices?.getUserMedia) { setSupported(false); setMessage('Этот браузер не поддерживает распознавание штрихкодов камерой. Используйте USB-сканер или ручной ввод.'); return }
+    if (!navigator.mediaDevices?.getUserMedia) { setSupported(false); setMessage('Камере требуется защищённая HTTPS-ссылка и разрешение браузера. USB-сканер и ручной ввод доступны.'); return }
+    const attempt = ++generation.current
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); streamRef.current = stream
+      if (!Detector) {
+        const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import('@zxing/browser'), import('@zxing/library')])
+        if (attempt !== generation.current || !videoRef.current) return
+        const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128]]])
+        const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 150, delayBetweenScanSuccess: 500 })
+        const controls = await reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } }, audio: false }, videoRef.current, result => {
+          const code = result?.getText()?.trim(); const now = Date.now()
+          if (attempt !== generation.current || !code || busyRef.current || (code === lastRef.current.code && now - lastRef.current.at < 2500)) return
+          lastRef.current = { code, at: now }; busyRef.current = true; setMessage(`Считано: ${code}`)
+          void callbackRef.current(code).catch(() => setMessage('Не удалось обработать код. Повторите сканирование.')).finally(() => { busyRef.current = false })
+        })
+        if (attempt !== generation.current) { controls.stop(); return }
+        fallbackRef.current = controls; setActive(true); setMessage('Камера включена. Наведите на Code 128.'); return
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); if (attempt !== generation.current) { stream.getTracks().forEach(track => track.stop()); return }; streamRef.current = stream
       const video = videoRef.current; if (!video) { stop(); return } video.srcObject = stream; await video.play(); setActive(true); setMessage('Камера включена. Поместите штрихкод внутрь рамки.')
       const detector = new Detector({ formats: ['code_128'] })
-      const scan = async () => { if (!streamRef.current) return; try { const items = await detector.detect(video); const code = items[0]?.rawValue?.trim(); const now = Date.now(); if (code && !busyRef.current && (code !== lastRef.current.code || now - lastRef.current.at > 2500)) { busyRef.current = true; lastRef.current = { code, at: now }; setMessage(`Считано: ${code}`); try { await onDetected(code) } finally { busyRef.current = false } } } catch { setMessage('Не удалось распознать кадр. Продолжайте удерживать штрихкод в рамке.') } frameRef.current = requestAnimationFrame(scan) }
+      const scan = async () => { if (!streamRef.current) return; try { const items = await detector.detect(video); const code = items[0]?.rawValue?.trim(); const now = Date.now(); if (code && !busyRef.current && (code !== lastRef.current.code || now - lastRef.current.at > 2500)) { busyRef.current = true; lastRef.current = { code, at: now }; setMessage(`Считано: ${code}`); try { await callbackRef.current(code) } finally { busyRef.current = false } } } catch { setMessage('Не удалось распознать кадр. Продолжайте удерживать штрихкод в рамке.') } frameRef.current = requestAnimationFrame(scan) }
       frameRef.current = requestAnimationFrame(scan)
     } catch (reason) { stop(); setMessage(reason instanceof DOMException && reason.name === 'NotAllowedError' ? 'Доступ к камере запрещён. Разрешите его в настройках браузера.' : 'Не удалось включить камеру. Проверьте, что она подключена и не занята другой программой.') }
   }

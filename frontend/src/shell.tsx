@@ -1,13 +1,16 @@
 import { useState } from 'react'
+import { EmployeePortrait } from './employee-profile'
+import { Notifications } from './asset-history'
+import { ErrorNotice } from './ui'
 import { useAuth } from './auth'
 import { t, type MessageKey } from './i18n'
 import type { ModuleAccess } from './module-access'
 
-export type View = 'overview' | 'asset-registry' | 'asset-transfers' | 'inventories' | 'analytics' | 'departments' | 'locations' | 'employees' | 'categories' | 'admissions' | 'rules' | 'users' | 'audit' | 'calendar' | 'events' | 'my-events' | 'results' | 'admission-records' | 'process-documents'
+export type View = 'overview' | 'asset-registry' | 'asset-transfers' | 'inventories' | 'analytics' | 'departments' | 'locations' | 'employees' | 'categories' | 'admissions' | 'rules' | 'users' | 'audit' | 'calendar' | 'events' | 'my-events' | 'results' | 'admission-records' | 'process-documents' | 'readiness'
 type Workspace = 'assets' | 'processes'
 type Navigation = { id: View; label: MessageKey; icon: string; permission?: string; anyPermission?: string[] }
 
-const processViews: View[] = ['calendar', 'events', 'my-events', 'results', 'admission-records', 'process-documents']
+const processViews: View[] = ['calendar', 'events', 'my-events', 'results', 'admission-records', 'process-documents', 'readiness']
 const assetNavigation: Navigation[] = [
   { id: 'asset-registry', label: 'nav.assets', icon: '▤', anyPermission: ['assets.own', 'assets.read', 'assets.manage'] },
   { id: 'asset-transfers', label: 'nav.transfers', icon: '⇄', anyPermission: ['transfers.read', 'transfers.manage', 'transfers.receive'] },
@@ -23,6 +26,7 @@ const assetNavigation: Navigation[] = [
   { id: 'audit', label: 'nav.audit', icon: '≡', permission: 'audit.read' },
 ]
 const processNavigation: Navigation[] = [
+  { id: 'readiness', label: 'nav.readiness', icon: '◉', permission: 'readiness.read' },
   { id: 'calendar', label: 'nav.calendar', icon: '▦' },
   { id: 'events', label: 'nav.events', icon: '◇' },
   { id: 'my-events', label: 'nav.myEvents', icon: '○', permission: 'events.enroll' },
@@ -31,7 +35,7 @@ const processNavigation: Navigation[] = [
   { id: 'process-documents', label: 'nav.documents', icon: '▤' },
 ]
 
-function firstAssetView(permissions: string[]): View {
+export function firstAssetView(permissions: string[]): View {
   if (permissions.includes('assets.read') || permissions.includes('assets.manage')) return 'asset-registry'
   if (permissions.includes('transfers.receive')) return 'asset-transfers'
   if (permissions.includes('assets.own')) return 'asset-registry'
@@ -42,6 +46,13 @@ function firstAssetView(permissions: string[]): View {
 export function Shell({ view, setView, access, children }: { view: View; setView: (view: View) => void; access: ModuleAccess; children: React.ReactNode }) {
   const auth = useAuth()
   const [open, setOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState<unknown>()
+  const [loggingOut, setLoggingOut] = useState(false)
+  const logout = async () => {
+    setLogoutError(undefined); setLoggingOut(true)
+    try { await auth.logout() } catch (error) { setLogoutError(error) }
+    finally { setLoggingOut(false) }
+  }
   const isHome = view === 'overview'
   const workspace: Workspace | null = isHome ? null : processViews.includes(view) ? 'processes' : 'assets'
   const source = workspace === 'processes' ? processNavigation : assetNavigation
@@ -57,7 +68,7 @@ export function Shell({ view, setView, access, children }: { view: View; setView
         {access.assets && <button className={workspace === 'assets' ? 'active' : ''} onClick={() => openModule('assets')}><span>□</span><span><strong>Имущество</strong><small>Учёт и инвентаризация</small></span></button>}
         {access.processes && <button className={workspace === 'processes' ? 'active' : ''} onClick={() => openModule('processes')}><span>◷</span><span><strong>Обучение</strong><small>События и допуски</small></span></button>}
       </div>
-      <div className="header-user"><div className="avatar">{auth.user?.login.slice(0, 2).toUpperCase()}</div><div><strong>{auth.user?.login}</strong><small>{scopeLabel(auth.user?.scope)}</small></div><button className="logout" onClick={auth.logout} title={t('common.logout')}>↗</button></div>
+      <div className="header-user"><EmployeePortrait portraitKey={auth.user?.portrait_key} name={auth.user?.login ?? ""} /><div><strong>{auth.user?.login}</strong><small>{scopeLabel(auth.user?.scope)}</small></div><Notifications /><button className="logout" disabled={loggingOut} onClick={() => void logout()} title={t('common.logout')} aria-label={t('common.logout')}>↗</button></div>
       {!isHome && <button className="menu-button" onClick={() => setOpen(true)} aria-label="Открыть меню">☰</button>}
     </header>
     <div className="app-body">
@@ -68,7 +79,7 @@ export function Shell({ view, setView, access, children }: { view: View; setView
         <button className="sidebar-home" onClick={() => { setView('overview'); setOpen(false) }}>⌂ <span>Общая главная</span></button>
       </aside>}
       {open && <button className="backdrop" onClick={() => setOpen(false)} aria-label={t('common.closeMenu')} />}
-      <main className={`content ${isHome ? 'home-content' : ''}`}>{children}</main>
+      <main className={`content ${isHome ? 'home-content' : ''}`}><ErrorNotice error={logoutError}/>{children}</main>
     </div>
   </div>
 }

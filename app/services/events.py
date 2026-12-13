@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime, time, timedelta
 from uuid import UUID
 
@@ -15,8 +16,14 @@ from app.services.audit import record
 
 class EventService:
     def __init__(
-        self, session: AsyncSession, principal: Principal, trace_id: str
+        self,
+        session: AsyncSession,
+        principal: Principal,
+        trace_id: str,
+        *,
+        clock: Callable[[], datetime] = utcnow,
     ) -> None:
+        self.clock = clock
         self.session = session
         self.principal = principal
         self.trace = trace_id
@@ -102,7 +109,7 @@ class EventService:
     ) -> Event:
         self.require_manager()
         event = await self.get_event(event_id, lock=True)
-        now = utcnow()
+        now = self.clock()
         if action == "publish" and event.status == "draft":
             event.status = "published"
         elif action == "cancel" and event.status in ("draft", "published") and reason:
@@ -155,7 +162,7 @@ class EventService:
             raise DomainError(
                 "event_unavailable", "Мероприятие недоступно подразделению", 403
             )
-        now = utcnow()
+        now = self.clock()
         if (
             event.status != "published"
             or not event.enrollment_opens_at <= now < event.enrollment_closes_at
@@ -204,7 +211,7 @@ class EventService:
             raise DomainError("forbidden", "Недостаточно полномочий", 403)
         if enrollment.status != "enrolled":
             raise DomainError("invalid_transition", "Запись уже завершена", 409)
-        if not can_manage and utcnow() >= event.starts_at:
+        if not can_manage and self.clock() >= event.starts_at:
             raise DomainError(
                 "cancellation_closed", "Срок самостоятельной отмены истёк", 409
             )
@@ -217,7 +224,7 @@ class EventService:
     async def record_result(self, event_id: UUID, data: ResultCreate) -> EventResult:
         self.require_manager()
         event = await self.get_event(event_id, lock=True)
-        if event.status != "published" or utcnow() < event.ends_at:
+        if event.status != "published" or self.clock() < event.ends_at:
             raise DomainError(
                 "event_not_finished", "Результаты доступны после окончания", 409
             )

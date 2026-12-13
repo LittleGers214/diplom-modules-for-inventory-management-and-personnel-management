@@ -27,6 +27,13 @@ class Location(Entity):
 
 class Employee(Entity):
     __tablename__ = "employees"
+    __table_args__ = (
+        CheckConstraint(
+            "portrait_key IN ('portrait_01', 'portrait_02')",
+            name="employee_portrait_key",
+        ),
+    )
+    portrait_key: Mapped[str | None] = mapped_column(String(20))
     personnel_number: Mapped[str] = mapped_column(String(50), unique=True)
     full_name: Mapped[str] = mapped_column(String(200))
     position: Mapped[str] = mapped_column(String(200))

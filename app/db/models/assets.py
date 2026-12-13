@@ -2,7 +2,15 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Numeric, String
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Entity
@@ -56,7 +64,7 @@ class AssetTransfer(Entity):
     __tablename__ = "asset_transfers"
     __table_args__ = (
         CheckConstraint("status IN ('pending', 'accepted', 'rejected', 'cancelled')"),
-        CheckConstraint("transfer_type IN ('responsibility', 'usage')"),
+        CheckConstraint("transfer_type IN ('responsibility', 'usage', 'relocation')"),
     )
     transfer_type: Mapped[str] = mapped_column(String(20))
     request_number: Mapped[str] = mapped_column(String(30), unique=True, index=True)
@@ -82,4 +90,23 @@ class AssetTransfer(Entity):
     decided_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decision_comment: Mapped[str | None] = mapped_column(String(1000))
+    receipt_request_id: Mapped[UUID | None] = mapped_column(unique=True)
+    receipt_hash: Mapped[str | None] = mapped_column(String(64))
+    verified_barcode: Mapped[str | None] = mapped_column(String(14))
+    to_storage: Mapped[bool] = mapped_column(default=True)
     is_active: Mapped[bool] = mapped_column(default=True)
+
+
+class TransferNotification(Entity):
+    __tablename__ = "transfer_notifications"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "transfer_id", name="uq_transfer_notification_recipient"
+        ),
+    )
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    transfer_id: Mapped[UUID] = mapped_column(
+        ForeignKey("asset_transfers.id"), index=True
+    )
+    message: Mapped[str] = mapped_column(String(2000))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

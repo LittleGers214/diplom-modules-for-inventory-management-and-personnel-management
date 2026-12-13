@@ -1,3 +1,4 @@
+import hashlib
 from io import BytesIO
 from pathlib import Path
 from typing import cast
@@ -10,6 +11,7 @@ from reportlab.graphics.barcode import (  # type: ignore[import-untyped]
 from reportlab.graphics.shapes import Drawing  # type: ignore[import-untyped]
 from reportlab.lib.pagesizes import A4  # type: ignore[import-untyped]
 from reportlab.lib.units import mm  # type: ignore[import-untyped]
+from reportlab.lib.utils import simpleSplit  # type: ignore[import-untyped]
 from reportlab.pdfbase import pdfmetrics  # type: ignore[import-untyped]
 from reportlab.pdfbase.ttfonts import TTFont  # type: ignore[import-untyped]
 from reportlab.pdfgen.canvas import Canvas  # type: ignore[import-untyped]
@@ -19,11 +21,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import DomainError
 from app.core.permissions import Principal
 from app.db.base import utcnow
-from app.db.models.assets import Asset, AssetLabelPrint, AssetTransfer
+from app.db.models.assets import (
+    Asset,
+    AssetLabelPrint,
+    AssetTransfer,
+    TransferNotification,
+)
 from app.db.models.directory import AssetCategory, Department, Employee, Location
 from app.repositories.assets import AssetRepository
 from app.repositories.inventories import InventoryRepository
-from app.schemas.assets import AssetCreate, AssetTransferCreate
+from app.schemas.assets import AssetCreate, AssetTransferCreate, ConfirmReceipt
 from app.services.audit import record
 
 
@@ -59,6 +66,7 @@ class AssetService:
         count, last = await self.repo.print_stats(asset.id)
         values["label_print_count"] = count
         values["last_label_printed_at"] = last
+        values.update(await self.repo.labels(asset.id))
         return values
 
     async def create(self, data: AssetCreate) -> Asset:
@@ -165,7 +173,22 @@ class AssetService:
         self, asset_id: UUID, data: AssetTransferCreate
     ) -> AssetTransfer:
         self.principal.require("transfers.manage")
+        initial = await self.get(asset_id)
+        initial_location_id = initial.location_id
+        source_location = await self.session.get(Location, initial_location_id)
+        assert source_location is not None
+        await self.repo.lock_departments(
+            {
+                initial.department_id,
+                source_location.department_id,
+                data.to_department_id,
+            }
+        )
         asset = await self.get(asset_id, lock=True)
+        if asset.location_id != initial_location_id:
+            raise DomainError(
+                "asset_changed", "Место изменилось. Повторите создание заявки", 409
+            )
         if not asset.is_active or asset.status in {"written_off", "annulled"}:
             raise DomainError(
                 "transfer_forbidden", "Неактивный объект нельзя передать", 409
@@ -215,10 +238,16 @@ class AssetService:
                 "Получателю нужна учётная запись для подтверждения",
                 409,
             )
-        if await InventoryRepository(self.session).area_locked(
-            asset.department_id, asset.location_id
-        ) or await InventoryRepository(self.session).area_locked(
-            department.id, location.id
+        if (
+            await InventoryRepository(self.session).area_locked(
+                asset.department_id, asset.location_id
+            )
+            or await InventoryRepository(self.session).area_locked(
+                department.id, location.id
+            )
+            or await InventoryRepository(self.session).area_locked(
+                source_location.department_id, source_location.id
+            )
         ):
             raise DomainError(
                 "inventory_area_locked",
@@ -226,6 +255,7 @@ class AssetService:
                 409,
             )
         transfer = AssetTransfer(
+            to_storage=data.to_storage,
             transfer_type=data.transfer_type,
             request_number=await self.repo.next_request_number(),
             waybill_number=None,
@@ -264,6 +294,12 @@ class AssetService:
     async def accept_transfer(self, transfer_id: UUID, comment: str) -> AssetTransfer:
         self.principal.require("transfers.receive")
         transfer = await self.transfer(transfer_id, lock=True)
+        if transfer.transfer_type == "relocation":
+            raise DomainError(
+                "scan_required",
+                "Для перемещения подтвердите получение по штрихкоду",
+                409,
+            )
         if transfer.status != "pending":
             raise DomainError("transfer_closed", "Передача уже обработана", 409)
         if self.principal.employee_id != transfer.to_employee_id:
@@ -314,6 +350,138 @@ class AssetService:
         )
         return transfer
 
+    async def confirm_receipt(
+        self, transfer_id: UUID, data: ConfirmReceipt
+    ) -> AssetTransfer:
+        self.principal.require("transfers.receive")
+        transfer = await self.transfer(transfer_id, lock=True)
+        if transfer.to_employee_id != self.principal.employee_id:
+            raise DomainError(
+                "recipient_required",
+                "Подтвердить может только назначенный получатель",
+                403,
+            )
+        if transfer.transfer_type != "relocation":
+            raise DomainError(
+                "invalid_transfer_type", "Команда предназначена для перемещения", 409
+            )
+        digest = hashlib.sha256(data.model_dump_json().encode()).hexdigest()
+        if transfer.receipt_request_id == data.request_id:
+            if transfer.receipt_hash != digest:
+                raise DomainError(
+                    "idempotency_conflict",
+                    "Содержимое повторного запроса изменено",
+                    409,
+                )
+            return transfer
+        if transfer.status != "pending":
+            raise DomainError("transfer_closed", "Передача уже обработана", 409)
+        # Same ordered department locks as inventory opening, before locking the asset.
+        source = await self.repo.reference(Location, transfer.from_location_id)
+        assert source is not None
+        await self.repo.lock_departments(
+            {
+                transfer.from_department_id,
+                source.department_id,
+                transfer.to_department_id,
+            }
+        )
+        asset = await self.repo.get(transfer.asset_id, self.principal, lock=True)
+        if asset is None:
+            raise DomainError("not_found", "Объект не найден", 404)
+        if asset.barcode != data.barcode:
+            raise DomainError(
+                "barcode_mismatch", "Метка не соответствует оборудованию в заявке", 409
+            )
+        if not asset.is_active or asset.status in {"written_off", "annulled"}:
+            raise DomainError(
+                "transfer_forbidden", "Объект больше недоступен для перемещения", 409
+            )
+        if (
+            asset.department_id,
+            asset.location_id,
+            asset.responsible_employee_id,
+            asset.user_employee_id,
+        ) != (
+            transfer.from_department_id,
+            transfer.from_location_id,
+            transfer.from_employee_id,
+            transfer.from_user_employee_id,
+        ):
+            raise DomainError(
+                "asset_changed",
+                "Учётные сведения изменились. Оформите новую заявку",
+                409,
+            )
+        inventory = InventoryRepository(self.session)
+        for department_id, location_id in (
+            (asset.department_id, asset.location_id),
+            (source.department_id, source.id),
+            (transfer.to_department_id, transfer.to_location_id),
+        ):
+            if await inventory.area_locked(department_id, location_id):
+                raise DomainError(
+                    "inventory_area_locked",
+                    "Перемещение заблокировано инвентаризацией",
+                    409,
+                )
+        destination = await self.repo.reference(Location, transfer.to_location_id)
+        recipient = await self.repo.reference(Employee, transfer.to_employee_id)
+        if (
+            destination is None
+            or not destination.is_active
+            or recipient is None
+            or not recipient.is_active
+            or recipient.user_id != self.principal.user_id
+            or destination.department_id != transfer.to_department_id
+            or recipient.department_id != transfer.to_department_id
+        ):
+            raise DomainError(
+                "invalid_reference", "Получатель или место недоступны", 409
+            )
+        asset.location_id = transfer.to_location_id
+        if transfer.to_storage:
+            asset.user_employee_id = None
+            asset.status = "stored"
+        asset.version += 1
+        transfer.status = "accepted"
+        transfer.waybill_number = await self.repo.next_waybill_number()
+        transfer.decided_by = self.principal.user_id
+        transfer.decided_at = utcnow()
+        transfer.decision_comment = data.comment or None
+        transfer.receipt_request_id = data.request_id
+        transfer.receipt_hash = digest
+        transfer.verified_barcode = data.barcode
+        transfer.version += 1
+        mol = (
+            await self.repo.reference(Employee, asset.responsible_employee_id)
+            if asset.responsible_employee_id
+            else None
+        )
+        message = (
+            f"Оборудование №{asset.inventory_number} «{asset.name}» "
+            f"идентифицировано и принято: {source.name} → {destination.name}. "
+            f"Принял: {recipient.full_name}, {transfer.decided_at:%d.%m.%Y %H:%M UTC}. "
+            f"МОЛ: {mol.full_name if mol else 'не назначен'}. "
+            "Ответственность сохранена."
+        )
+        recipients = {transfer.created_by, self.principal.user_id}
+        if mol and mol.user_id:
+            recipients.add(mol.user_id)
+        notifications = [
+            TransferNotification(
+                user_id=user_id, transfer_id=transfer.id, message=message
+            )
+            for user_id in recipients
+        ]
+        self.audit(
+            "asset_transfers.received",
+            transfer.id,
+            {"asset_id": str(asset.id), "barcode": asset.barcode, "message": message},
+        )
+        await self.repo.save_notifications(notifications)
+        return transfer
+
     async def transfer_document(self, transfer: AssetTransfer, kind: str) -> bytes:
         if kind not in {"request", "waybill"}:
             raise DomainError("invalid_document", "Неизвестный вид документа", 404)
@@ -332,6 +500,13 @@ class AssetService:
         recipient = await self.session.get(Employee, transfer.to_employee_id)
         if asset is None or recipient is None:
             raise DomainError("not_found", "Данные документа недоступны", 404)
+        source = await self.session.get(Location, transfer.from_location_id)
+        destination = await self.session.get(Location, transfer.to_location_id)
+        department = await self.session.get(Department, transfer.from_department_id)
+        destination_department = await self.repo.reference(
+            Department, transfer.to_department_id
+        )
+        relocation = transfer.transfer_type == "relocation"
         stream = BytesIO()
         canvas = Canvas(stream, pagesize=A4)
         canvas.setFont(_font(), 11)
@@ -340,6 +515,12 @@ class AssetService:
             if kind == "request"
             else "НАКЛАДНАЯ НА ПЕРЕДАЧУ ИМУЩЕСТВА"
         )
+        if relocation:
+            title = (
+                "ЗАЯВКА НА ПЕРЕМЕЩЕНИЕ ИМУЩЕСТВА"
+                if kind == "request"
+                else "НАКЛАДНАЯ НА ПЕРЕМЕЩЕНИЕ ИМУЩЕСТВА"
+            )
         number = (
             transfer.request_number if kind == "request" else transfer.waybill_number
         )
@@ -351,28 +532,71 @@ class AssetService:
             if transfer.transfer_type == "responsibility"
             else "выдача в пользование без ответственности"
         )
+        if transfer.transfer_type == "relocation":
+            operation = "перемещение без смены МОЛ (ответственность сохранена)"
         lines = [
             f"Номер: {number}",
             f"Дата: {transfer.created_at.astimezone().strftime('%d.%m.%Y')}",
             f"Имущество: {asset.name}",
             f"Инвентарный номер: {asset.inventory_number}",
             f"Штрихкод: {asset.barcode}",
-            f"МОЛ-отправитель: {sender.full_name if sender else 'не назначен'}",
+            f"Серийный номер: {asset.serial_number or 'не указан'}",
+            f"Откуда: {source.name if source else 'не указано'}",
+            f"Куда: {destination.name if destination else 'не указано'}",
+            f"{'МОЛ (сохраняется)' if relocation else 'Передающий МОЛ'}: "
+            f"{sender.full_name if sender else 'не назначен'}",
             f"Получатель: {recipient.full_name}",
             f"Операция: {operation}",
             f"Основание и цель: {transfer.basis}",
         ]
+        if transfer.transfer_type == "relocation":
+            lines.extend(
+                [
+                    "Подразделение учёта: "
+                    f"{department.name if department else 'не указано'}",
+                    "Подразделение назначения: "
+                    + (
+                        destination_department.name
+                        if destination_department
+                        else "не указано"
+                    ),
+                    "МОЛ и подразделение учёта не изменяются.",
+                ]
+            )
+            if transfer.to_storage:
+                lines.append(
+                    "Приём на хранение: назначение пользователя снято."
+                    if transfer.status == "accepted"
+                    else "При подтверждении приёма на хранение "
+                    "назначение пользователя снимается."
+                )
+            if transfer.verified_barcode and transfer.decided_at:
+                lines.append(f"Проверена метка: {transfer.verified_barcode}")
+                lines.append(f"Принято: {transfer.decided_at:%d.%m.%Y %H:%M %Z}")
         if transfer.comment:
             lines.append(f"Комментарий: {transfer.comment}")
+        if kind == "waybill" and transfer.decision_comment:
+            lines.append(f"Подтверждение получателя: {transfer.decision_comment}")
         y = 250 * mm
         for line in lines:
-            canvas.drawString(24 * mm, y, line[:105])
-            y -= 10 * mm
+            for fragment in simpleSplit(line, _font(), 11, A4[0] - 48 * mm):
+                if y < 75 * mm:
+                    canvas.showPage()
+                    canvas.setFont(_font(), 11)
+                    y = 270 * mm
+                canvas.drawString(24 * mm, y, fragment)
+                y -= 7 * mm
         canvas.drawString(
-            24 * mm, 55 * mm, "МОЛ склада __________________ / __________________"
+            24 * mm,
+            55 * mm,
+            f"{'Передал' if relocation else 'Передающий МОЛ'} "
+            "__________________ / __________________",
         )
         canvas.drawString(
-            24 * mm, 42 * mm, "Получатель __________________ / __________________"
+            24 * mm,
+            42 * mm,
+            f"{'Принял' if relocation else 'Получатель'} "
+            "__________________ / __________________",
         )
         canvas.save()
         return stream.getvalue()

@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user,
     loading,
     login: async (name, password) => { await apiLogin(name, password); await refresh() },
-    logout: async () => { if (await hasPendingWork() && !window.confirm('Есть неотправленные данные обхода. Выйти из системы? Они останутся на этом устройстве.')) return; try { await api('/auth/logout', { method: 'POST' }) } finally { clear() } },
+    logout: async () => { if (await hasPendingWork() && !window.confirm('Есть неотправленные данные обхода. Выйти из системы? Они останутся на этом устройстве.')) return; await api('/auth/logout', { method: 'POST' }); clear() },
     refresh,
   }), [clear, loading, refresh, user])
 

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Principal
 from app.db.models.assets import Asset
+from app.db.models.directory import Location
 from app.db.models.inventories import (
     Inventory,
     InventoryDepartment,
@@ -182,7 +183,10 @@ class InventoryRepository:
         self, inventory: Inventory, departments: list[UUID], locations: list[UUID]
     ) -> int:
         statement = select(Asset).where(
-            Asset.is_active.is_(True), Asset.department_id.in_(departments)
+            Asset.is_active.is_(True),
+            Asset.location_id.in_(
+                select(Location.id).where(Location.department_id.in_(departments))
+            ),
         )
         if locations:
             statement = statement.where(Asset.location_id.in_(locations))

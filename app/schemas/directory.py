@@ -1,3 +1,4 @@
+from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, field_validator
@@ -46,6 +47,7 @@ class LocationResponse(Record):
 
 
 class EmployeeCreate(Input):
+    portrait_key: Literal["portrait_01", "portrait_02"] | None = None
     personnel_number: Code
     full_name: Text
     position: Text
@@ -54,6 +56,7 @@ class EmployeeCreate(Input):
 
 
 class EmployeePatch(Input):
+    portrait_key: Literal["portrait_01", "portrait_02"] | None = None
     version: int = Field(ge=1)
     is_active: bool | None = None
     personnel_number: Code | None = None
@@ -64,6 +67,7 @@ class EmployeePatch(Input):
 
 
 class EmployeeResponse(Record):
+    portrait_key: Literal["portrait_01", "portrait_02"] | None = None
     personnel_number: Code
     full_name: Text
     position: Text

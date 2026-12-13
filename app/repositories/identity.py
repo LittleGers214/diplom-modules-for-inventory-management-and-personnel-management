@@ -151,4 +151,5 @@ class IdentityRepository:
             user.must_change_password,
             session.token_hash,
             session.csrf_hash,
+            portrait_key=employee.portrait_key if employee else None,
         )

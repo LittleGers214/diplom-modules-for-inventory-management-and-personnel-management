@@ -8,6 +8,7 @@ export type ApiErrorBody = {
 export type Page<T> = { items: T[]; total: number; page: number; page_size: number }
 
 export type Me = {
+  portrait_key?: string | null
   id: string
   login: string
   roles: string[]
@@ -29,6 +30,7 @@ export type RecordBase = {
 export type Department = RecordBase & { code: string; name: string; parent_id: string | null }
 export type Location = RecordBase & { code: string; name: string; department_id: string }
 export type Employee = RecordBase & {
+  portrait_key?: string | null
   personnel_number: string
   full_name: string
   position: string
@@ -114,8 +116,21 @@ export type Admission = RecordBase & {
   status: 'active' | 'scheduled' | 'expired' | 'revoked'
 }
 
+export type ReadinessProfile = RecordBase & { name: string; description: string; department_id: string | null; expiry_warning_days: number; admission_type_ids: string[]; asset_category_ids: string[] }
+export type ReadinessRequirement = { kind: 'admission' | 'asset'; reference_id: string; name: string; status: 'ready' | 'warning' | 'blocked' | 'planned'; explanation: string; valid_until: string | null; recommended_event_id: string | null; available_asset_id: string | null }
+export type ReadinessAssessment = { portrait_key?: string | null; employee_id: string; employee_name: string; department_id: string; profile_id: string; profile_name: string; status: 'ready' | 'warning' | 'blocked' | 'planned'; completion_percent: number; explanation: string; requirements: ReadinessRequirement[] }
+export type ReadinessDashboard = { items: ReadinessAssessment[]; total: number; ready: number; warning: number; blocked: number; planned: number }
+export type DemoRun = RecordBase & { scenario: 'assets' | 'inventory' | 'inventory_quick' | 'processes' | 'full' | 'relocation'; status: string; current_step: number; started_by: string; expires_at: string; state: Record<string, unknown> }
+export type DemoStep = { run: DemoRun; title: string; narration: string; view: string; completed: boolean; step_index: number; context: Record<string, string> }
+
 export type AssetStatus = 'stored' | 'in_use' | 'repair' | 'written_off' | 'annulled'
 export type Asset = RecordBase & {
+  accounting_department_name?: string
+  physical_department_name?: string
+  location_name?: string
+  responsible_name?: string | null
+  user_name?: string | null
+  physical_department_id: string | null
   name: string
   category_id: string
   inventory_number: string
@@ -138,7 +153,11 @@ export type Asset = RecordBase & {
 
 export type AssetTransferStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled'
 export type AssetTransfer = RecordBase & {
-  transfer_type: 'responsibility' | 'usage'
+  details?: { asset_name: string; inventory_number: string; barcode: string; source: string; destination: string; destination_department: string; accounting_department: string; recipient: string; custodian: string } | null
+  transfer_type: 'responsibility' | 'usage' | 'relocation'
+  to_storage: boolean
+  verified_barcode: string | null
+  receipt_request_id: string | null
   request_number: string
   waybill_number: string | null
   asset_id: string

@@ -7,6 +7,8 @@ requires-python = ">=3.12,<3.13"
 target-version = "py312"
 line-length = 88
 exclude = [".venv", ".local"]
+# One-off document authoring artifacts are not application source.
+extend-exclude = ["output/diploma-draft"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { firstAssetView } from './shell'
 import { moduleAccess } from './module-access'
 import type { Me } from './types'
 
@@ -21,5 +22,17 @@ describe('module access', () => {
 
   it('offers both allowed modules to an employee', () => {
     expect(moduleAccess(user(['employee'], ['assets.own', 'events.enroll']))).toEqual({ administrator: false, assets: true, processes: true })
+  })
+})
+
+
+describe('property entry route', () => {
+  it.each([
+    [['assets.own'], 'asset-registry'],
+    [['transfers.receive'], 'asset-transfers'],
+    [['inventory.observe'], 'inventories'],
+    [['assets.manage', 'transfers.receive'], 'asset-registry'],
+  ])('opens an available page for %j', (permissions, expected) => {
+    expect(firstAssetView(permissions as string[])).toBe(expected)
   })
 })
